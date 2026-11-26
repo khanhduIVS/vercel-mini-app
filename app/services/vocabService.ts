@@ -66,6 +66,16 @@ export async function deleteVocab(wordId: string): Promise<void> {
   if (!res.ok) throw new Error('Lỗi khi xóa');
 }
 
+/** POST /api/vocab/delete-many — xóa nhiều từ cùng lúc. */
+export async function deleteManyVocab(wordIds: string[]): Promise<void> {
+  const res = await fetch('/api/vocab/delete-many', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ wordIds }),
+  });
+  if (!res.ok) throw new Error('Lỗi khi xóa nhiều từ');
+}
+
 /** POST /api/vocab/import — import/upsert hàng loạt từ CSV. */
 export async function importVocabCsv(csv: string): Promise<ImportResult> {
   const res = await fetch('/api/vocab/import', {

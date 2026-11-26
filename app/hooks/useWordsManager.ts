@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { fetchVocabList, updateVocab, deleteVocab } from '@/app/services/vocabService';
+import { fetchVocabList, updateVocab, deleteManyVocab } from '@/app/services/vocabService';
 import { searchUnsplashImages } from '@/app/services/unsplashService';
 import type { Vocab, Topic } from '@/lib/types';
 import type { UiFeedback } from './useUiFeedback';
@@ -57,9 +57,14 @@ export interface UseWordsManagerResult {
   onManagerTopicChange: (value: string) => void;
   managerPrevPage: () => void;
   managerNextPage: () => void;
-  confirmDeleteWord: (wordId: string) => Promise<void>;
   bulkAutoFindImages: () => Promise<void>;
   checkBrokenImages: () => Promise<void>;
+  // ---- Chọn & xóa nhiều ----
+  selectedIds: Set<string>;
+  toggleSelect: (wordId: string) => void;
+  toggleSelectAll: () => void;
+  allSelected: boolean;
+  deleteSelected: () => Promise<void>;
 }
 
 /**
@@ -80,6 +85,7 @@ export function useWordsManager(
   const [managerSearch, setManagerSearch] = useState('');
   const [managerSearchInput, setManagerSearchInput] = useState('');
   const [managerTopicFilter, setManagerTopicFilter] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const renderWordsManager = useCallback(async (search: string, topicId: string, page: number) => {
     ui.setLoading(true);
@@ -88,6 +94,7 @@ export function useWordsManager(
       setManagerWords(data.words);
       setManagerTotal(data.total);
       setNoImageCount(data.noImageCount);
+      setSelectedIds(new Set()); // reset chọn khi đổi trang/lọc
     } catch {
       ui.showToast('Không thể tải danh sách từ', 'error');
     } finally {
@@ -145,13 +152,41 @@ export function useWordsManager(
     }
   };
 
-  const confirmDeleteWord = async (wordId: string) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa từ này?')) return;
+  const toggleSelect = (wordId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(wordId)) next.delete(wordId);
+      else next.add(wordId);
+      return next;
+    });
+  };
+
+  const allSelected = managerWords.length > 0 && managerWords.every((w) => selectedIds.has(w.wordId));
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => {
+      if (managerWords.every((w) => prev.has(w.wordId))) {
+        // Đang chọn hết → bỏ chọn hết (các từ ở trang hiện tại)
+        const next = new Set(prev);
+        managerWords.forEach((w) => next.delete(w.wordId));
+        return next;
+      }
+      // Chọn hết trang hiện tại
+      const next = new Set(prev);
+      managerWords.forEach((w) => next.add(w.wordId));
+      return next;
+    });
+  };
+
+  const deleteSelected = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
     ui.setLoading(true);
-    ui.setLoadingMessage('Đang xóa...');
+    ui.setLoadingMessage(`Đang xóa ${ids.length} từ...`);
     try {
-      await deleteVocab(wordId);
-      ui.showToast('Xóa thành công', 'success');
+      await deleteManyVocab(ids);
+      ui.showToast(`Đã xóa ${ids.length} từ`, 'success');
+      setSelectedIds(new Set());
       refreshCurrentPage();
     } catch {
       ui.showToast('Lỗi khi xóa', 'error');
@@ -277,6 +312,7 @@ export function useWordsManager(
     managerStart, managerEnd, managerTotalPages,
     showWordsManagerModal, hideWordsManagerModal, renderWordsManager, refreshCurrentPage,
     onManagerSearch, onManagerTopicChange, managerPrevPage, managerNextPage,
-    confirmDeleteWord, bulkAutoFindImages, checkBrokenImages,
+    bulkAutoFindImages, checkBrokenImages,
+    selectedIds, toggleSelect, toggleSelectAll, allSelected, deleteSelected,
   };
 }
