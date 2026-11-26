@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { SpellingView } from './SpellingView';
 
 // ---------------------------------------------------------------------------
 //  Dữ liệu bảng chữ cái tiếng Việt (29 chữ)
@@ -270,6 +271,7 @@ export default function BangChuCaiPage() {
   const [visible,    setVisible]    = useState(false);
   const [activeIdx,  setActiveIdx]  = useState<number | null>(null);
   const [popupItem,  setPopupItem]  = useState<{ item: AlphabetItem; index: number } | null>(null);
+  const [showSpelling, setShowSpelling] = useState(false);
 
   useEffect(() => {
     if (!started) return;
@@ -327,8 +329,27 @@ export default function BangChuCaiPage() {
             >
               ▶ Bắt đầu học
             </button>
+
+            <button
+              onClick={() => setShowSpelling(true)}
+              style={{
+                background: '#fff',
+                color: '#667eea',
+                border: '2px solid #667eea',
+                borderRadius: '50px',
+                padding: '12px 40px',
+                fontSize: '1rem', fontWeight: 700,
+                cursor: 'pointer', width: '100%',
+                marginTop: '12px',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+              }}
+            >
+              📝 Học đánh vần
+            </button>
           </div>
         </div>
+
+        {showSpelling && <SpellingView onClose={() => setShowSpelling(false)} />}
       </>
     );
   }
@@ -365,13 +386,24 @@ export default function BangChuCaiPage() {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             padding: '14px 20px', borderBottom: '1px solid #f0f0f0', flexShrink: 0,
           }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#2d3748' }}>
-                🇻🇳 Bảng chữ cái tiếng Việt
-              </h2>
-              <p style={{ margin: 0, fontSize: '0.78rem', color: '#a0aec0' }}>
-                Nhấn vào chữ để nghe phát âm
-              </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#2d3748' }}>
+                  🇻🇳 Bảng chữ cái tiếng Việt
+                </h2>
+                <p style={{ margin: 0, fontSize: '0.78rem', color: '#a0aec0' }}>
+                  Nhấn vào chữ để nghe phát âm
+                </p>
+              </div>
+              <button
+                onClick={() => setShowSpelling(true)}
+                style={{
+                  background: '#ebf4ff', border: '1px solid #667eea',
+                  borderRadius: '8px', padding: '6px 12px',
+                  fontSize: '0.8rem', fontWeight: 700, color: '#667eea',
+                  cursor: 'pointer', whiteSpace: 'nowrap',
+                }}
+              >📝 Đánh vần</button>
             </div>
             <button
               onClick={() => { setStarted(false); setVisible(false); setPopupItem(null); }}
@@ -422,6 +454,9 @@ export default function BangChuCaiPage() {
           onClose={handleClosePopup}
         />
       )}
+
+      {/* Popup học đánh vần */}
+      {showSpelling && <SpellingView onClose={() => setShowSpelling(false)} />}
     </>
   );
 }

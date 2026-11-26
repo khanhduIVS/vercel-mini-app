@@ -7,7 +7,8 @@ import type { Vocab, Topic } from '@/lib/types';
 import type { UiFeedback } from './useUiFeedback';
 
 const PAGE_SIZE = 20;
-const BULK_IMAGE_BATCH_SIZE = 10;
+/** Số request chạy song song mỗi lần khi cập nhật ảnh hàng loạt. */
+const PARALLEL = 2;
 
 type FetchImageResult = 'success' | 'not_found' | 'rate_limited' | 'error';
 
@@ -184,27 +185,30 @@ export function useWordsManager(
       let wasRateLimited = false;
       let processedCount = 0;
 
-      outer:
-      for (let batchStart = 0; batchStart < words.length; batchStart += BULK_IMAGE_BATCH_SIZE) {
-        const batch = words.slice(batchStart, batchStart + BULK_IMAGE_BATCH_SIZE);
-        for (const w of batch) {
-          processedCount++;
-          ui.setLoadingMessage(
-            `Đang cập nhật ảnh ${processedCount}/${words.length} (lô ${Math.floor(batchStart / BULK_IMAGE_BATCH_SIZE) + 1}): ${w.englishWord}...`
-          );
-          const result = await fetchAndApplyImage(w);
-          if (result === 'rate_limited') {
-            wasRateLimited = true;
-            break outer;
-          }
-          if (result === 'success') successCount++;
+      // Xử lý song song PARALLEL từ mỗi lần để tăng tốc
+      for (let i = 0; i < words.length; i += PARALLEL) {
+        const chunk = words.slice(i, i + PARALLEL);
+        processedCount += chunk.length;
+        ui.setLoadingMessage(
+          `Đang cập nhật ảnh ${Math.min(processedCount, words.length)}/${words.length}: ` +
+          chunk.map((w) => w.englishWord).join(', ') + '...'
+        );
+
+        const results = await Promise.all(chunk.map((w) => fetchAndApplyImage(w)));
+
+        for (const result of results) {
+          if (result === 'rate_limited') wasRateLimited = true;
+          else if (result === 'success') successCount++;
           else failCount++;
         }
+
+        // Nếu gặp rate limit trong chunk này → dừng sau khi xử lý xong chunk
+        if (wasRateLimited) break;
       }
 
       if (wasRateLimited) {
         ui.showToast(
-          `⚠️ Đã hết lượt gọi Unsplash API sau khi xử lý ${processedCount - 1}/${words.length} từ ` +
+          `⚠️ Đã hết lượt gọi Unsplash API ` +
           `(✅ ${successCount} thành công, ❌ ${failCount} thất bại).\n` +
           `Vui lòng thực hiện lại sau để cập nhật các từ còn lại.`,
           'error',
