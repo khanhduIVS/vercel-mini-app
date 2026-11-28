@@ -32,6 +32,7 @@ function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boole
     cancelRef.current = false;
     const cycles = Math.max(1, Math.floor(countdown / 5));
     const en = word.englishWord;
+    const vi = word.vietnameseMeaning;
 
     const delay = (ms: number): Promise<void> =>
       new Promise((resolve, reject) => {
@@ -44,14 +45,33 @@ function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boole
         timeoutIdRef.current = id;
       });
 
+    // Chờ 1 lần phát âm xong (dùng Promise resolve khi utterance kết thúc)
+    const speakAndWait = (fn: () => void): Promise<void> =>
+      new Promise((resolve) => {
+        if (cancelRef.current) { resolve(); return; }
+        fn();
+        // speechSynthesis không trả Promise — chờ onend qua polling nhẹ
+        const check = () => {
+          if (cancelRef.current || !window.speechSynthesis?.speaking) resolve();
+          else {
+            const id = setTimeout(check, 150);
+            timeoutIdRef.current = id;
+          }
+        };
+        const id = setTimeout(check, 150);
+        timeoutIdRef.current = id;
+      });
+
     const runCycles = async () => {
       try {
         for (let i = 0; i < cycles; i++) {
-          await delay(1000);
-          speak(en);
-          await delay(2000);
-          speakSlow(en);
-          await delay(1000);
+          await delay(500);
+          await speakAndWait(() => speak(en));       // 1. tiếng Anh thường
+          await delay(400);
+          await speakAndWait(() => speakSlow(en));   // 2. tiếng Anh chậm
+          await delay(400);
+          await speakAndWait(() => speakWithVietnamese(en, vi)); // 3. nghĩa tiếng Việt
+          await delay(600);
         }
       } catch {
         // bị cancel — dừng im lặng
@@ -68,12 +88,11 @@ function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boole
 // ---------------------------------------------------------------------------
 //  WordMeta: loại từ + IPA + nút phát âm
 // ---------------------------------------------------------------------------
-function WordMeta({ wordType, ipa, onSpeak, onSpeakSlow, onSpeakBoth }: {
+function WordMeta({ wordType, ipa, onSpeak, onSpeakSlow }: {
   wordType: string;
   ipa: string;
   onSpeak: () => void;
   onSpeakSlow: () => void;
-  onSpeakBoth: () => void;
 }) {
   const codes = filterKnownWordTypeCodes(parseWordTypeCodes(wordType));
   const desc = codes.map((c) => WORD_TYPE_MAP[c]).filter(Boolean).join(', ');
@@ -89,7 +108,6 @@ function WordMeta({ wordType, ipa, onSpeak, onSpeakSlow, onSpeakBoth }: {
         {ipa && <span className="word-ipa" style={{ marginTop: 0 }}>{ipa}</span>}
         <button className="learn-speak-btn" onClick={onSpeak} title="Phát âm tiếng Anh">🔊</button>
         <button className="learn-speak-btn learn-speak-slow-btn" onClick={onSpeakSlow} title="Phát âm tiếng Anh (chậm)">🐢</button>
-        <button className="learn-speak-btn learn-speak-both-btn" onClick={onSpeakBoth} title="Phát âm Anh rồi Việt">🔊🇻🇳</button>
       </div>
     </div>
   );
@@ -228,12 +246,21 @@ export function LearnView({
               ipa={currentWord.ipa}
               onSpeak={() => speak(currentWord.englishWord)}
               onSpeakSlow={() => speakSlow(currentWord.englishWord)}
-              onSpeakBoth={() => speakWithVietnamese(currentWord.englishWord, currentWord.vietnameseMeaning)}
             />
 
             <div className="learn-divider" />
 
             <div className="learn-word-vi">{currentWord.vietnameseMeaning}</div>
+
+            {/* Nút phát âm tiếng Việt — nằm dưới nghĩa */}
+            <button
+              className="learn-speak-btn learn-speak-both-btn"
+              style={{ marginTop: '8px' }}
+              onClick={() => speakWithVietnamese(currentWord.englishWord, currentWord.vietnameseMeaning)}
+              title="Phát âm nghĩa tiếng Việt"
+            >
+              🔊🇻🇳
+            </button>
           </div>
         )}
 
