@@ -26,34 +26,108 @@ export function speakSlow(text: string) {
   window.speechSynthesis.speak(u);
 }
 
+/** Chờ voices load xong (Chrome trả rỗng lần đầu). */
+function ensureVoices(): Promise<SpeechSynthesisVoice[]> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) { resolve([]); return; }
+    const v = window.speechSynthesis.getVoices();
+    if (v.length > 0) { resolve(v); return; }
+    const handler = () => {
+      window.speechSynthesis.removeEventListener('voiceschanged', handler);
+      resolve(window.speechSynthesis.getVoices());
+    };
+    window.speechSynthesis.addEventListener('voiceschanged', handler);
+    setTimeout(() => {
+      window.speechSynthesis.removeEventListener('voiceschanged', handler);
+      resolve(window.speechSynthesis.getVoices());
+    }, 1200);
+  });
+}
+
+/** Dựng URL gọi TTS server. */
+export function ttsUrl(text: string): string {
+  const params = new URLSearchParams({ text, lang: 'vi' });
+  return `/api/tts?${params}`;
+}
+
+// Cache blob URL theo text — fetch 1 lần, phát lại tức thì
+const blobCache = new Map<string, string>();
+// Audio đang phát — để stop khi chuyển từ
+let currentAudio: HTMLAudioElement | null = null;
+
+/** Lấy blob URL (từ cache hoặc fetch mới). */
+async function getBlobUrl(text: string): Promise<string | null> {
+  const cached = blobCache.get(text);
+  if (cached) return cached;
+  try {
+    const res = await fetch(ttsUrl(text));
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    blobCache.set(text, url);
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Prefetch (nạp sẵn vào blob cache) nghĩa tiếng Việt — không phát.
+ * Gọi cho nhiều từ kế tiếp ngay khi vào phiên học.
+ */
+export async function prefetchVietnamese(vietnameseText: string) {
+  if (typeof window === 'undefined' || !vietnameseText.trim()) return;
+  if (blobCache.has(vietnameseText)) return;
+  const voices = await ensureVoices();
+  const hasViVoice = voices.some((v) => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+  if (hasViVoice) return; // có giọng native → không cần prefetch
+  await getBlobUrl(vietnameseText);
+}
+
+/** Dừng audio tiếng Việt đang phát (gọi khi chuyển từ). */
+export function stopVietnamese() {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+}
+
 /**
  * Chỉ phát nghĩa tiếng Việt (không đọc lại tiếng Anh).
- * Ưu tiên giọng vi-VN-HoaiMyNeural (Edge) → bất kỳ giọng vi-VN → fallback lang vi-VN.
+ * Có giọng Việt native → Web Speech API (tức thì).
+ * Không có → TTS server, ưu tiên blob cache đã prefetch → phát ngay.
  */
-export function speakWithVietnamese(
+export async function speakWithVietnamese(
   _englishText: string,
   vietnameseText: string,
 ) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
+  if (typeof window === 'undefined') return;
 
-  const uVi = new SpeechSynthesisUtterance(vietnameseText);
-  uVi.lang = 'vi-VN';
-  uVi.rate = 0.9;
+  const voices = await ensureVoices();
+  const viVoice =
+    voices.find((v) => v.lang === 'vi-VN' && /HoaiMy|NamMinh/.test(v.name)) ||
+    voices.find((v) => v.lang === 'vi-VN') ||
+    voices.find((v) => v.lang.startsWith('vi')) || null;
 
-  const pickViVoice = () => {
-    const voices = window.speechSynthesis.getVoices();
-    const preferred = ['HoaiMy', 'NamMinh'];
-    for (const name of preferred) {
-      const v = voices.find((v) => v.lang === 'vi-VN' && v.name.includes(name));
-      if (v) return v;
-    }
-    return voices.find((v) => v.lang === 'vi-VN' || v.lang.startsWith('vi')) || null;
-  };
+  if (viVoice) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(vietnameseText);
+    u.lang = 'vi-VN';
+    u.voice = viVoice;
+    u.rate = 0.85;
+    window.speechSynthesis.speak(u);
+    return;
+  }
 
-  const viVoice = pickViVoice();
-  if (viVoice) uVi.voice = viVoice;
-  window.speechSynthesis.speak(uVi);
+  // TTS server — dùng blob cache (prefetch), phát ngay nếu đã có
+  const url = await getBlobUrl(vietnameseText);
+  if (!url) return;
+
+  stopVietnamese();                 // dừng audio từ cũ nếu còn
+  const audio = new Audio(url);
+  currentAudio = audio;
+  audio.play().catch(() => {});
 }
 
 /**
@@ -159,6 +233,8 @@ export function useLearnSession(ui: UiFeedback, currentView: AppView): UseLearnS
       setWordList(data.words);
       setCurrentIndex(0);
       setVisitedIndices(new Set([0]));
+      // Prefetch sẵn nghĩa 3 từ đầu để phát ngay không chờ
+      data.words.slice(0, 3).forEach((w) => prefetchVietnamese(w.vietnameseMeaning));
       return true;
     } catch {
       ui.showToast('Không thể bắt đầu học', 'error');

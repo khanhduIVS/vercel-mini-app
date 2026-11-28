@@ -1,55 +1,77 @@
 import { NextResponse } from 'next/server';
-import { EdgeTTS } from '@travisvn/edge-tts';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/tts?text=...&voice=vi-VN-HoaiMyNeural&rate=-10%
+ * GET /api/tts?text=...&lang=vi
  *
- * Gọi Microsoft Edge TTS (miễn phí, không cần API key) server-side,
- * trả về audio/mpeg để client phát bằng Web Audio API.
+ * Proxy Google Translate TTS (miễn phí, không cần API key, REST ổn định).
+ * Trả về audio/mpeg để client phát.
  *
- * Voices tiếng Việt:
- *   vi-VN-HoaiMyNeural   — nữ, miền Nam (default)
- *   vi-VN-NamMinhNeural  — nam, miền Bắc
+ * Google TTS giới hạn ~200 ký tự/request → tự cắt nếu dài hơn.
  *
- * Timeout 8s — tránh treo request trên Vercel free (limit 10s).
+ * Lưu ý: tham số `voice` (vi-VN-HoaiMyNeural...) và `rate` giữ lại để tương thích
+ * ngược với caller cũ, nhưng Google TTS không dùng — chỉ map `voice` → `lang`.
  */
 
 const TIMEOUT_MS = 8000;
+const MAX_LEN = 200;
+
+/** Suy ra mã ngôn ngữ Google TTS từ param voice hoặc lang. */
+function resolveLang(voice: string, lang: string): string {
+  if (lang) return lang;
+  if (voice.startsWith('vi-')) return 'vi';
+  if (voice.startsWith('en-')) return 'en';
+  return 'vi';
+}
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const text  = searchParams.get('text') || '';
+    const rawText = (searchParams.get('text') || '').trim();
     const voice = searchParams.get('voice') || 'vi-VN-HoaiMyNeural';
-    const rate  = searchParams.get('rate') || '-10%';
+    const lang = resolveLang(voice, searchParams.get('lang') || '');
 
-    if (!text.trim()) {
+    if (!rawText) {
       return NextResponse.json({ error: 'Thiếu text' }, { status: 400 });
     }
 
-    const tts = new EdgeTTS(text.trim(), voice, { rate });
+    const text = rawText.slice(0, MAX_LEN);
 
-    // Race giữa synthesize và timeout 8s
-    const result = await Promise.race([
-      tts.synthesize(),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Edge TTS timeout')), TIMEOUT_MS)
-      ),
-    ]);
+    const url =
+      'https://translate.google.com/translate_tts' +
+      `?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(lang)}` +
+      `&q=${encodeURIComponent(text)}`;
 
-    const arrayBuffer = await result.audio.arrayBuffer();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        // Bắt buộc có User-Agent, nếu không Google trả 403
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+        'Referer': 'https://translate.google.com/',
+      },
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      console.error('[Google TTS] HTTP', res.status);
+      return NextResponse.json({ error: `TTS upstream ${res.status}` }, { status: 502 });
+    }
+
+    const arrayBuffer = await res.arrayBuffer();
     return new NextResponse(arrayBuffer, {
       status: 200,
       headers: {
         'Content-Type': 'audio/mpeg',
-        'Cache-Control': 'public, max-age=3600',
+        'Cache-Control': 'public, max-age=86400',
       },
     });
   } catch (e) {
-    console.error('[Edge TTS]', e);
-    return NextResponse.json({ error: 'Không thể tạo audio' }, { status: 500 });
+    console.error('[TTS]', e);
+    return NextResponse.json({ error: String(e) }, { status: 500 });
   }
 }

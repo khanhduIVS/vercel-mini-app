@@ -79,6 +79,9 @@ export default function Home() {
       <LearnView
         active={userFlow.currentView === 'learn'}
         currentWord={learnSession.currentWord}
+        upcomingVietnamese={learnSession.wordList
+          .slice(learnSession.currentIndex + 1, learnSession.currentIndex + 4)
+          .map((w) => w.vietnameseMeaning)}
         currentIndex={learnSession.currentIndex}
         totalWords={learnSession.wordList.length}
         countdown={learnSession.countdown}

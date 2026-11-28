@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import type { Vocab } from '@/lib/types';
-import { speak, speakSlow, speakWithVietnamese } from '@/app/hooks/useLearnSession';
+import { speak, speakSlow, speakWithVietnamese, prefetchVietnamese, stopVietnamese } from '@/app/hooks/useLearnSession';
 import { WORD_TYPE_MAP, parseWordTypeCodes, filterKnownWordTypeCodes } from '@/app/lib/wordTypes';
 
 // ---------------------------------------------------------------------------
@@ -24,6 +24,7 @@ function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boole
       timeoutIdRef.current = null;
     }
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+    stopVietnamese(); // dừng audio tiếng Việt (Google TTS) nếu đang phát
   };
 
   useEffect(() => {
@@ -119,6 +120,8 @@ function WordMeta({ wordType, ipa, onSpeak, onSpeakSlow }: {
 export interface LearnViewProps {
   active: boolean;
   currentWord: Vocab | undefined;
+  /** Nghĩa tiếng Việt của các từ sắp tới — dùng prefetch TTS trước. */
+  upcomingVietnamese: string[];
   currentIndex: number;
   totalWords: number;
   countdown: number;
@@ -131,7 +134,7 @@ export interface LearnViewProps {
 }
 
 export function LearnView({
-  active, currentWord, currentIndex, totalWords, countdown,
+  active, currentWord, upcomingVietnamese, currentIndex, totalWords, countdown,
   visitedIndices, isLastWord,
   onBackToDashboard, onPrevWord, onNextWord, onGoToIndex,
 }: LearnViewProps) {
@@ -140,6 +143,12 @@ export function LearnView({
 
   // Chu kỳ phát âm tự động
   useSpeakCycle(currentWord, countdown, active);
+
+  // Prefetch nghĩa tiếng Việt của các từ sắp tới (nạp sẵn blob cache)
+  useEffect(() => {
+    if (!active) return;
+    upcomingVietnamese.forEach((vi) => prefetchVietnamese(vi));
+  }, [active, upcomingVietnamese]);
 
   // ---- Thanh số từ với phân trang kiểu ... ----
   function buildNavItems(total: number, current: number): (number | '...')[] {
