@@ -56,9 +56,9 @@ export default function Home() {
 
   return (
     <div className="app-container">
-      {/* Màn chào — luôn làm nền, các view khác mở dạng popup đè lên */}
+      {/* Màn chào dạng tổ ong — làm nền, Dashboard/Learn mở popup đè lên */}
       <UserSelectionView
-        active={true}
+        active={userFlow.currentView === 'user' || userFlow.currentView === 'dashboard' || userFlow.currentView === 'learn'}
         onStart={userFlow.startDefault}
       />
 

@@ -273,6 +273,13 @@ export default function BangChuCaiPage() {
   const [popupItem,  setPopupItem]  = useState<{ item: AlphabetItem; index: number } | null>(null);
   const [showSpelling, setShowSpelling] = useState(false);
 
+  // Nếu vào với ?mode=spell → mở thẳng popup đánh vần
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'spell') setShowSpelling(true);
+  }, []);
+
   useEffect(() => {
     if (!started) return;
     const t = setTimeout(() => setVisible(true), 50);

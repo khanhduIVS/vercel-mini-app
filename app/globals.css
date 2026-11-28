@@ -63,6 +63,111 @@ body.learn-active { overflow: hidden; }
   background: rgba(0, 0, 0, 0.5);
   z-index: 150;
 }
+
+/* ---------- Màn hình index dạng tổ ong ---------- */
+.index-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 6dvh, 56px);
+  padding: 24px;
+  width: 100%;
+  max-width: 560px;
+}
+.index-header {
+  text-align: center;
+  color: #fff;
+}
+.index-logo {
+  font-size: clamp(3rem, 10vw, 4.5rem);
+  margin-bottom: 8px;
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.2));
+}
+.index-title {
+  font-size: clamp(1.6rem, 6vw, 2.4rem);
+  font-weight: 800;
+  margin: 0 0 6px;
+  text-shadow: 0 2px 12px rgba(0,0,0,0.25);
+}
+.index-subtitle {
+  font-size: clamp(0.9rem, 3vw, 1.1rem);
+  margin: 0;
+  opacity: 0.9;
+}
+
+/* Lưới tổ ong — các hex sát nhau, kích thước bằng nhau */
+.hex-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(6px, 1.5vw, 12px);
+}
+
+/* Thẻ lục giác — cùng 1 kích thước cố định */
+.hex-card {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  width: clamp(140px, 40vw, 160px);
+  aspect-ratio: 1 / 1.1547; /* tỉ lệ lục giác đều */
+  -webkit-tap-highlight-color: transparent;
+  opacity: 0;
+  animation: hexIn 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: transform 0.2s ease;
+  flex: 0 0 auto;
+}
+.hex-card:hover { transform: translateY(-6px) scale(1.04); }
+.hex-card:active { transform: scale(0.96); }
+
+@keyframes hexIn {
+  from { opacity: 0; transform: scale(0.6) translateY(20px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Mặt trong — clip thành lục giác */
+.hex-inner {
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+}
+.hex-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+  text-align: center;
+  padding: 10px;
+}
+.hex-icon {
+  font-size: clamp(2rem, 8vw, 2.8rem);
+  line-height: 1;
+}
+.hex-title {
+  font-size: clamp(0.95rem, 3.5vw, 1.15rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.hex-subtitle {
+  font-size: clamp(0.72rem, 2.5vw, 0.85rem);
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+/* Xếp thẳng hàng, mọi khối cùng độ cao & rộng, sát nhau */
+@media (min-width: 480px) {
+  .hex-grid {
+    gap: clamp(6px, 1.5vw, 12px);
+    align-items: center;
+  }
+}
 .fullscreen-card {
   background: #fff;
   display: flex;
