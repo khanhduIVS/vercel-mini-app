@@ -2,96 +2,35 @@
 
 export interface UserSelectionViewProps {
   active: boolean;
-  users: string[];
-  currentUser: string;
-  onSelectUser: (name: string) => void;
-  newUserName: string;
-  setNewUserName: (name: string) => void;
-  createNewUser: () => void;
-  startLearning: () => void;
+  onStart: () => void;
 }
 
-/** View 1: chọn người học có sẵn hoặc tạo người dùng mới. Full-screen, mobile-first. */
-export function UserSelectionView({
-  active, users, currentUser, onSelectUser,
-  newUserName, setNewUserName, createNewUser, startLearning,
-}: UserSelectionViewProps) {
+/** View 1: màn hình chào — chỉ 1 nút vào học. */
+export function UserSelectionView({ active, onStart }: UserSelectionViewProps) {
   return (
     <section className={`view-fullscreen ${active ? 'active' : ''}`}>
       <div className="fullscreen-card">
+        <div style={{
+          flex: 1, display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center',
+          padding: '32px 24px', textAlign: 'center', gap: '8px',
+        }}>
+          <div className="logo" style={{ fontSize: '4.5rem' }}>📚</div>
+          <h1 className="app-title" style={{ fontSize: '1.7rem' }}>
+            Ứng dụng học từ vựng
+          </h1>
+          <p className="app-subtitle" style={{ marginBottom: '28px' }}>
+            Học tiếng Anh vui vẻ và hiệu quả
+          </p>
 
-        {/* Vùng cuộn: logo + form */}
-        <div className="fullscreen-scroll">
-          <div style={{ textAlign: 'center', paddingTop: '12px', paddingBottom: '8px' }}>
-            <div className="logo">📚</div>
-            <h1 className="app-title">Ứng dụng học từ vựng</h1>
-            <p className="app-subtitle">Học tiếng Anh vui vẻ và hiệu quả</p>
-          </div>
-
-          <div style={{ marginBottom: '8px' }}>
-            <label className="field-label" htmlFor="userSelect">👤 Chọn người học</label>
-            <select
-              id="userSelect"
-              className="input-field"
-              value={currentUser}
-              onChange={(e) => onSelectUser(e.target.value)}
-            >
-              <option value="">-- Chọn tên --</option>
-              {users.map((u) => (
-                <option key={u} value={u}>{u}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="divider"><span>hoặc</span></div>
-
-          <div style={{ marginBottom: '8px' }}>
-            <label className="field-label" htmlFor="newUserName">➕ Tạo người dùng mới</label>
-            <input
-              id="newUserName"
-              className="input-field"
-              type="text"
-              maxLength={20}
-              placeholder="Nhập tên mới..."
-              value={newUserName}
-              onChange={(e) => setNewUserName(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && createNewUser()}
-            />
-          </div>
-
-          <button
-            className="btn btn-secondary btn-block"
-            style={{ marginBottom: '16px' }}
-            onClick={createNewUser}
-          >
-            Tạo &amp; vào học
-          </button>
-
-          {/* stats-grid tạm ẩn
-          <div className="stats-grid">
-            <div className="stat-box bg-green">
-              <div className="num">{users.length}</div>
-              <div className="lbl">Người học</div>
-            </div>
-            <div className="stat-box bg-blue">
-              <div className="num">20+</div>
-              <div className="lbl">Từ vựng mẫu</div>
-            </div>
-          </div>
-          */}
-        </div>
-
-        {/* Footer cố định: nút bắt đầu học */}
-        <div className="fullscreen-footer">
           <button
             className="btn btn-primary btn-block"
-            onClick={startLearning}
-            disabled={!currentUser}
+            style={{ maxWidth: '280px', fontSize: '1.05rem', padding: '16px' }}
+            onClick={onStart}
           >
             ▶ Bắt đầu học
           </button>
         </div>
-
       </div>
     </section>
   );

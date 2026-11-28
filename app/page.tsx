@@ -56,15 +56,10 @@ export default function Home() {
 
   return (
     <div className="app-container">
+      {/* Màn chào — luôn làm nền, các view khác mở dạng popup đè lên */}
       <UserSelectionView
-        active={userFlow.currentView === 'user'}
-        users={userFlow.users}
-        currentUser={userFlow.currentUser}
-        onSelectUser={userFlow.onSelectUser}
-        newUserName={userFlow.newUserName}
-        setNewUserName={userFlow.setNewUserName}
-        createNewUser={userFlow.createNewUser}
-        startLearning={userFlow.startLearning}
+        active={true}
+        onStart={userFlow.startDefault}
       />
 
       <DashboardView

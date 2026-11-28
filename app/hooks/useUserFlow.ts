@@ -78,6 +78,20 @@ export function useUserFlow(
     enterApp(currentUser);
   };
 
+  /** Vào học ngay với user mặc định (không cần chọn/tạo). */
+  const startDefault = async () => {
+    ui.setLoading(true);
+    ui.setLoadingMessage('Đang vào học...');
+    try {
+      const data = await createOrGetUser('Học viên');
+      enterApp(data.userName);
+    } catch (e) {
+      ui.showToast(e instanceof Error ? e.message : 'Không thể vào học', 'error');
+    } finally {
+      ui.setLoading(false);
+    }
+  };
+
   // Chỉ gọi từ dropdown chọn user; không enter app ngay (giữ hành vi gốc)
   const onSelectUser = (name: string) => {
     setCurrentUser(name);
@@ -93,6 +107,6 @@ export function useUserFlow(
     currentView, setCurrentView,
     currentUser, users,
     newUserName, setNewUserName,
-    loadUserList, createNewUser, startLearning, onSelectUser, logout,
+    loadUserList, createNewUser, startLearning, startDefault, onSelectUser, logout,
   };
 }

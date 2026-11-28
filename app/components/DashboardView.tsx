@@ -30,7 +30,7 @@ export function DashboardView({
   const topicWordCount = selectedTopicObj?.wordCount ?? null;
 
   return (
-    <section className={`view-fullscreen ${active ? 'active' : ''}`}>
+    <section className={`view-fullscreen view-popup ${active ? 'active' : ''}`}>
       <div className="fullscreen-card">
 
         {/* Header cố định */}
@@ -38,13 +38,13 @@ export function DashboardView({
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '14px 20px 10px', flexShrink: 0, borderBottom: '1px solid #f0f0f0',
         }}>
-          <h2 className="dash-username">📚 {currentUser}</h2>
+          <h2 className="dash-username">📚 Học từ vựng</h2>
           <button
             className="btn btn-secondary"
             style={{ padding: '8px 16px', fontSize: '0.85rem', minHeight: '44px' }}
             onClick={onLogout}
           >
-            Đổi người
+            ← Trang chủ
           </button>
         </div>
 
