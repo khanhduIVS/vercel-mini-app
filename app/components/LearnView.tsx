@@ -46,32 +46,28 @@ function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boole
         timeoutIdRef.current = id;
       });
 
-    // Chờ 1 lần phát âm xong (dùng Promise resolve khi utterance kết thúc)
-    const speakAndWait = (fn: () => void): Promise<void> =>
+    // Chờ 1 câu speechSynthesis (tiếng Anh) đọc xong
+    const speakEnAndWait = (fn: () => void): Promise<void> =>
       new Promise((resolve) => {
         if (cancelRef.current) { resolve(); return; }
         fn();
-        // speechSynthesis không trả Promise — chờ onend qua polling nhẹ
         const check = () => {
           if (cancelRef.current || !window.speechSynthesis?.speaking) resolve();
-          else {
-            const id = setTimeout(check, 150);
-            timeoutIdRef.current = id;
-          }
+          else { timeoutIdRef.current = setTimeout(check, 150); }
         };
-        const id = setTimeout(check, 150);
-        timeoutIdRef.current = id;
+        timeoutIdRef.current = setTimeout(check, 200);
       });
 
     const runCycles = async () => {
       try {
         for (let i = 0; i < cycles; i++) {
+          if (cancelRef.current) return;
           await delay(500);
-          await speakAndWait(() => speak(en));       // 1. tiếng Anh thường
+          await speakEnAndWait(() => speak(en));        // 1. tiếng Anh thường
           await delay(400);
-          await speakAndWait(() => speakSlow(en));   // 2. tiếng Anh chậm
+          await speakEnAndWait(() => speakSlow(en));    // 2. tiếng Anh chậm
           await delay(400);
-          await speakAndWait(() => speakWithVietnamese(en, vi)); // 3. nghĩa tiếng Việt
+          await speakWithVietnamese(en, vi);            // 3. nghĩa tiếng Việt (trả Promise)
           await delay(600);
         }
       } catch {
@@ -79,7 +75,9 @@ function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boole
       }
     };
 
-    runCycles();
+    // Delay nhỏ trước khi bắt đầu — tránh StrictMode chạy effect 2 lần đọc chồng
+    const startId = setTimeout(runCycles, 50);
+    timeoutIdRef.current = startId;
 
     return () => cancelAll();
   // eslint-disable-next-line react-hooks/exhaustive-deps

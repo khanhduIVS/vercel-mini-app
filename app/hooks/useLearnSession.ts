@@ -112,12 +112,15 @@ export async function speakWithVietnamese(
 
   if (viVoice) {
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(vietnameseText);
-    u.lang = 'vi-VN';
-    u.voice = viVoice;
-    u.rate = 0.85;
-    window.speechSynthesis.speak(u);
-    return;
+    return new Promise<void>((resolve) => {
+      const u = new SpeechSynthesisUtterance(vietnameseText);
+      u.lang = 'vi-VN';
+      u.voice = viVoice;
+      u.rate = 0.85;
+      u.onend = () => resolve();
+      u.onerror = () => resolve();
+      window.speechSynthesis.speak(u);
+    });
   }
 
   // TTS server — dùng blob cache (prefetch), phát ngay nếu đã có
@@ -125,9 +128,13 @@ export async function speakWithVietnamese(
   if (!url) return;
 
   stopVietnamese();                 // dừng audio từ cũ nếu còn
-  const audio = new Audio(url);
-  currentAudio = audio;
-  audio.play().catch(() => {});
+  return new Promise<void>((resolve) => {
+    const audio = new Audio(url);
+    currentAudio = audio;
+    audio.onended = () => resolve();
+    audio.onerror = () => resolve();
+    audio.play().catch(() => resolve());
+  });
 }
 
 /**
@@ -257,11 +264,12 @@ export function useLearnSession(ui: UiFeedback, currentView: AppView): UseLearnS
     });
   }, [currentIndex, wordList.length]);
 
-  // Countdown timer: tự động sang từ kế tiếp khi hết giờ. Dừng hẳn ở câu cuối cùng
-  // (không còn câu kế tiếp để chuyển tới, và không được phép quay vòng về câu đầu).
+  // Countdown timer: vẫn đếm ở MỌI từ (kể cả từ cuối). Khi hết giờ:
+  // - từ chưa phải cuối → tự sang từ kế tiếp
+  // - từ cuối → dừng countdown, không tự chuyển (chờ nút "Kết thúc")
   useEffect(() => {
     stopCountdownRef.current();
-    if (currentView !== 'learn' || wordList.length === 0 || isLastWord) return;
+    if (currentView !== 'learn' || wordList.length === 0) return;
 
     let remaining = COUNTDOWN_SECONDS;
     setCountdown(remaining);
@@ -271,12 +279,13 @@ export function useLearnSession(ui: UiFeedback, currentView: AppView): UseLearnS
       setCountdown(Math.max(0, remaining));
       if (remaining <= 0) {
         stopCountdownRef.current();
-        setCurrentIndex((idx) => Math.min(idx + 1, wordList.length - 1));
+        // Chỉ tự chuyển nếu chưa phải từ cuối
+        setCurrentIndex((idx) => (idx < wordList.length - 1 ? idx + 1 : idx));
       }
     }, 1000);
 
     return () => stopCountdownRef.current();
-  }, [currentIndex, currentView, wordList.length, isLastWord]);
+  }, [currentIndex, currentView, wordList.length]);
 
   // Phát âm được xử lý ở LearnView theo chu kỳ — không phát ở đây nữa.
 
