@@ -1,5 +1,7 @@
 'use client';
+'use client';
 
+import { useEffect } from 'react';
 import type { UserStats, Topic } from '@/lib/types';
 
 /** Format số có dấu phẩy ngăn cách hàng nghìn: 3498 → 3,498 */
@@ -29,9 +31,19 @@ export function DashboardView({
   const selectedTopicObj = topics.find((t) => t.topicId === selectedTopic);
   const topicWordCount = selectedTopicObj?.wordCount ?? null;
 
+  // Nhấn ESC để thoát về trang chủ
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onLogout();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active, onLogout]);
+
   return (
     <section className={`view-fullscreen view-popup ${active ? 'active' : ''}`}>
-      <div className="fullscreen-card">
+      <div className="fullscreen-card dash-popup-card">
 
         {/* Header cố định */}
         <div style={{
