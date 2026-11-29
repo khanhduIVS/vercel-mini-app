@@ -144,6 +144,18 @@ body.learn-active { overflow: hidden; }
   opacity: 0.9;
 }
 
+/* Index: hex to hơn (ít ô) */
+.index-hex-grid {
+  --hex-w: clamp(120px, 38vw, 160px) !important;
+  align-items: center;
+}
+.index-hex-grid .topic-hex-name {
+  font-size: clamp(0.9rem, 3.5vw, 1.15rem);
+}
+.index-hex-grid .topic-hex-count {
+  font-size: clamp(0.7rem, 2.5vw, 0.85rem);
+}
+
 /* ---------- Màn hình index dạng tổ ong ---------- */
 .index-wrap {
   display: flex;

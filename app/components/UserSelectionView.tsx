@@ -1,12 +1,39 @@
 'use client';
 
+import { useState } from 'react';
+import { AlphabetModal } from './AlphabetModal';
+
 export interface UserSelectionViewProps {
   active: boolean;
   onStart: () => void;
 }
 
-/** View 1: màn hình chào — nút vào học từ vựng tiếng Anh. */
+interface IndexHex {
+  name: string;
+  subtitle: string;
+  gradient: string;
+  onClick: () => void;
+}
+
+/** View 1: màn hình chào dạng tổ ong — chọn nội dung học. */
 export function UserSelectionView({ active, onStart }: UserSelectionViewProps) {
+  const [showAlphabet, setShowAlphabet] = useState(false);
+
+  const items: IndexHex[] = [
+    {
+      name: 'Tiếng Anh',
+      subtitle: 'Học từ vựng',
+      gradient: 'linear-gradient(135deg, #667eea, #764ba2)',
+      onClick: onStart,
+    },
+    {
+      name: 'Bảng chữ cái',
+      subtitle: 'Tiếng Việt',
+      gradient: 'linear-gradient(135deg, #f093fb, #f5576c)',
+      onClick: () => setShowAlphabet(true),
+    },
+  ];
+
   return (
     <section className={`view-fullscreen ${active ? 'active' : ''}`}>
       <div className="index-wrap">
@@ -14,22 +41,30 @@ export function UserSelectionView({ active, onStart }: UserSelectionViewProps) {
         <div className="index-header">
           <div className="index-logo">📚</div>
           <h1 className="index-title">Bé học cùng vui</h1>
-          <p className="index-subtitle">Học từ vựng tiếng Anh</p>
+          <p className="index-subtitle">Chọn nội dung muốn học</p>
         </div>
 
-        {/* Khối học */}
-        <div className="hex-grid">
-          <button onClick={onStart} className="hex-card" style={{ animationDelay: '0ms' }}>
-            <div className="hex-inner" style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
-              <div className="hex-content">
-                <span className="hex-icon">🇬🇧</span>
-                <span className="hex-title">Tiếng Anh</span>
-                <span className="hex-subtitle">Học từ vựng</span>
-              </div>
-            </div>
-          </button>
+        {/* Lưới tổ ong — dùng chung style topic-hex với Dashboard */}
+        <div className="topic-hex-grid index-hex-grid">
+          <div className="topic-hex-row">
+            {items.map((item, i) => (
+              <button
+                key={item.name}
+                className="topic-hex"
+                style={{ animationDelay: `${i * 80}ms` }}
+                onClick={item.onClick}
+              >
+                <div className="topic-hex-inner" style={{ background: item.gradient }}>
+                  <span className="topic-hex-name">{item.name}</span>
+                  <span className="topic-hex-count">{item.subtitle}</span>
+                </div>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+
+      {showAlphabet && <AlphabetModal onClose={() => setShowAlphabet(false)} />}
     </section>
   );
 }
