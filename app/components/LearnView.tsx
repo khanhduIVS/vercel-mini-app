@@ -145,11 +145,47 @@ export function LearnView({
     if (!isLastWord) onNextWord();
   });
 
+  // ---- Swipe trái/phải để chuyển từ ----
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    const dy = e.changedTouches[0].clientY - touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+    // Chỉ nhận vuốt ngang rõ ràng (ngang > dọc, > 50px)
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
+    if (dx < 0) {
+      // vuốt sang trái → từ kế tiếp
+      if (!isLastWord) onNextWord();
+    } else {
+      // vuốt sang phải → từ trước
+      if (currentIndex > 0) onPrevWord();
+    }
+  };
+
   // Prefetch nghĩa tiếng Việt của các từ sắp tới (nạp sẵn blob cache)
   useEffect(() => {
     if (!active) return;
     upcomingVietnamese.forEach((vi) => prefetchVietnamese(vi));
   }, [active, upcomingVietnamese]);
+
+  // Phím mũi tên trái/phải (desktop) tương đương vuốt
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' && currentIndex > 0) onPrevWord();
+      else if (e.key === 'ArrowRight' && !isLastWord) onNextWord();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active, currentIndex, isLastWord, onPrevWord, onNextWord]);
 
   // ---- Thanh số từ với phân trang kiểu ... ----
   function buildNavItems(total: number, current: number): (number | '...')[] {
@@ -225,9 +261,9 @@ export function LearnView({
           </div>
         )}
 
-        {/* Nội dung thẻ từ */}
+        {/* Nội dung thẻ từ — vuốt trái/phải để chuyển từ */}
         {currentWord && (
-          <div className="learn-body">
+          <div className="learn-body" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             {currentWord.topic && (
               <div className="learn-topic">📂 {currentWord.topic}</div>
             )}
@@ -273,15 +309,17 @@ export function LearnView({
           </div>
         )}
 
-        {/* Footer */}
-        <div className="learn-footer">
-          <button className="btn btn-secondary" onClick={onPrevWord} disabled={currentIndex === 0}>
-            ← Trước
-          </button>
+        {/* Footer: gợi ý vuốt + nút Kết thúc ở từ cuối */}
+        <div className="learn-footer" style={{ gridTemplateColumns: '1fr' }}>
           {isLastWord ? (
             <button className="btn btn-primary" onClick={onBackToDashboard}>✓ Kết thúc</button>
           ) : (
-            <button className="btn btn-primary" onClick={onNextWord}>Tiếp →</button>
+            <div style={{
+              textAlign: 'center', color: '#a0aec0', fontSize: '0.82rem',
+              padding: '4px', userSelect: 'none',
+            }}>
+              👈 Vuốt sang trái/phải để chuyển từ 👉
+            </div>
           )}
         </div>
 
