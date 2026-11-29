@@ -264,28 +264,9 @@ export function useLearnSession(ui: UiFeedback, currentView: AppView): UseLearnS
     });
   }, [currentIndex, wordList.length]);
 
-  // Countdown timer: vẫn đếm ở MỌI từ (kể cả từ cuối). Khi hết giờ:
-  // - từ chưa phải cuối → tự sang từ kế tiếp
-  // - từ cuối → dừng countdown, không tự chuyển (chờ nút "Kết thúc")
-  useEffect(() => {
-    stopCountdownRef.current();
-    if (currentView !== 'learn' || wordList.length === 0) return;
-
-    let remaining = COUNTDOWN_SECONDS;
-    setCountdown(remaining);
-
-    countdownTimerRef.current = setInterval(() => {
-      remaining--;
-      setCountdown(Math.max(0, remaining));
-      if (remaining <= 0) {
-        stopCountdownRef.current();
-        // Chỉ tự chuyển nếu chưa phải từ cuối
-        setCurrentIndex((idx) => (idx < wordList.length - 1 ? idx + 1 : idx));
-      }
-    }, 1000);
-
-    return () => stopCountdownRef.current();
-  }, [currentIndex, currentView, wordList.length]);
+  // Việc tự chuyển từ do chu kỳ đọc (useSpeakCycle ở LearnView) điều khiển —
+  // đọc xong 1 vòng (Anh → Anh chậm → Việt → nghỉ 1s) thì sang từ kế tiếp.
+  // Không dùng countdown tự động nữa.
 
   // Phát âm được xử lý ở LearnView theo chu kỳ — không phát ở đây nữa.
 

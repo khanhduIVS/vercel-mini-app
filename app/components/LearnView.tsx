@@ -13,9 +13,14 @@ import { WORD_TYPE_MAP, parseWordTypeCodes, filterKnownWordTypeCodes } from '@/a
 //  Số chu kỳ = Math.floor(countdown / 5), tối thiểu 1.
 //  Khi wordId thay đổi: clearTimeout ngay + cancel speechSynthesis tức thì.
 // ---------------------------------------------------------------------------
-function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boolean) {
+//  Chu kỳ đọc 1 từ: nghỉ 0.5s → Anh thường → Anh chậm → nghĩa Việt → nghỉ 1s
+//  Đọc xong 1 vòng rồi gọi onDone() để tự chuyển sang từ kế tiếp.
+// ---------------------------------------------------------------------------
+function useSpeakCycle(word: Vocab | undefined, active: boolean, onDone: () => void) {
   const timeoutIdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelRef = useRef(false);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   const cancelAll = () => {
     cancelRef.current = true;
@@ -24,14 +29,13 @@ function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boole
       timeoutIdRef.current = null;
     }
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
-    stopVietnamese(); // dừng audio tiếng Việt (Google TTS) nếu đang phát
+    stopVietnamese();
   };
 
   useEffect(() => {
     if (!active || !word) return;
 
     cancelRef.current = false;
-    const cycles = Math.max(1, Math.floor(countdown / 5));
     const en = word.englishWord;
     const vi = word.vietnameseMeaning;
 
@@ -46,7 +50,6 @@ function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boole
         timeoutIdRef.current = id;
       });
 
-    // Chờ 1 câu speechSynthesis (tiếng Anh) đọc xong
     const speakEnAndWait = (fn: () => void): Promise<void> =>
       new Promise((resolve) => {
         if (cancelRef.current) { resolve(); return; }
@@ -58,25 +61,22 @@ function useSpeakCycle(word: Vocab | undefined, countdown: number, active: boole
         timeoutIdRef.current = setTimeout(check, 200);
       });
 
-    const runCycles = async () => {
+    const runOnce = async () => {
       try {
-        for (let i = 0; i < cycles; i++) {
-          if (cancelRef.current) return;
-          await delay(500);
-          await speakEnAndWait(() => speak(en));        // 1. tiếng Anh thường
-          await delay(400);
-          await speakEnAndWait(() => speakSlow(en));    // 2. tiếng Anh chậm
-          await delay(400);
-          await speakWithVietnamese(en, vi);            // 3. nghĩa tiếng Việt (trả Promise)
-          await delay(600);
-        }
+        await delay(500);
+        await speakEnAndWait(() => speak(en));        // 1. tiếng Anh thường
+        await delay(400);
+        await speakEnAndWait(() => speakSlow(en));    // 2. tiếng Anh chậm
+        await delay(400);
+        await speakWithVietnamese(en, vi);            // 3. nghĩa tiếng Việt
+        await delay(1000);                            // nghỉ 1s
+        if (!cancelRef.current) onDoneRef.current();  // → tự chuyển từ kế tiếp
       } catch {
         // bị cancel — dừng im lặng
       }
     };
 
-    // Delay nhỏ trước khi bắt đầu — tránh StrictMode chạy effect 2 lần đọc chồng
-    const startId = setTimeout(runCycles, 50);
+    const startId = setTimeout(runOnce, 50);
     timeoutIdRef.current = startId;
 
     return () => cancelAll();
@@ -139,8 +139,11 @@ export function LearnView({
   const [imageErrorWordId, setImageErrorWordId] = useState<string | null>(null);
   const hasImage = !!currentWord?.imageUrl && currentWord.wordId !== imageErrorWordId;
 
-  // Chu kỳ phát âm tự động
-  useSpeakCycle(currentWord, countdown, active);
+  // Chu kỳ phát âm tự động — đọc xong 1 vòng thì tự sang từ kế tiếp
+  // (từ cuối thì dừng, không chuyển nữa)
+  useSpeakCycle(currentWord, active, () => {
+    if (!isLastWord) onNextWord();
+  });
 
   // Prefetch nghĩa tiếng Việt của các từ sắp tới (nạp sẵn blob cache)
   useEffect(() => {
@@ -181,7 +184,6 @@ export function LearnView({
         {/* Header */}
         <div className="learn-header">
           <span className="badge">Từ {currentIndex + 1}/{totalWords}</span>
-          <span className="countdown-badge">⏱ {countdown}s</span>
           <button
             className="btn btn-secondary"
             style={{ padding: '7px 14px', fontSize: '0.85rem' }}
