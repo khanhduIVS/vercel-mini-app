@@ -3,8 +3,9 @@ import { sql, ensureTables, resolveTopicIds, InvalidTopicNameError } from '@/lib
 import type { Vocab } from '@/lib/types';
 
 /** GET /api/vocab/:id — get a single word by word_id. JOIN topics để trả tên chủ đề hiển thị. */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await params;
     await ensureTables();
     const rows = await sql`
       SELECT
@@ -18,7 +19,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
         v.image_url     AS "imageUrl"
       FROM vocab v
       LEFT JOIN topics t ON v.topic_id = t.topic_id
-      WHERE v.word_id = ${params.id}
+      WHERE v.word_id = ${id}
     ` as Vocab[];
 
     if (rows.length === 0) {
@@ -31,8 +32,9 @@ export async function GET(_request: Request, { params }: { params: { id: string 
 }
 
 /** PUT /api/vocab/:id — update word fields. `topic` là TÊN chủ đề (tự do), tự tạo topic mới nếu chưa tồn tại. */
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await params;
     await ensureTables();
     const { ipa, wordType, vietnameseMeaning, topic, imageUrl, clearImage } = await request.json();
 
@@ -60,7 +62,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
             WHEN ${newImageUrl} != ''   THEN ${newImageUrl}
             ELSE image_url
           END
-      WHERE word_id = ${params.id}
+      WHERE word_id = ${id}
       RETURNING word_id AS "wordId"
     `;
 
@@ -81,7 +83,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         v.image_url     AS "imageUrl"
       FROM vocab v
       LEFT JOIN topics t ON v.topic_id = t.topic_id
-      WHERE v.word_id = ${params.id}
+      WHERE v.word_id = ${id}
     ` as Vocab[];
 
     return NextResponse.json(updated[0]);
@@ -97,14 +99,15 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 /** DELETE /api/vocab/:id — remove a word and its progress records. */
-export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await params;
     await ensureTables();
-    const rows = await sql`DELETE FROM vocab WHERE word_id = ${params.id} RETURNING word_id`;
+    const rows = await sql`DELETE FROM vocab WHERE word_id = ${id} RETURNING word_id`;
     if (rows.length === 0) {
       return NextResponse.json({ error: 'Không tìm thấy từ' }, { status: 404 });
     }
-    await sql`DELETE FROM user_progress WHERE word_id = ${params.id}`;
+    await sql`DELETE FROM user_progress WHERE word_id = ${id}`;
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: 'Không thể xóa từ vựng' }, { status: 500 });
